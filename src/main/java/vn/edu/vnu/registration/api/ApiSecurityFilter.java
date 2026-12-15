@@ -90,7 +90,9 @@ public class ApiSecurityFilter extends OncePerRequestFilter {
         res.setStatus(status); res.setContentType("application/json"); res.setCharacterEncoding("UTF-8");
         res.setHeader("Cache-Control", "no-store");
         if (status == 401) res.setHeader("WWW-Authenticate", "Bearer");
-        if (status == 429 && body.details() instanceof java.util.Map<?, ?> details) res.setHeader("Retry-After", String.valueOf(details.get("retryAfter")));
+        if ((status == 429 || status == 503) && body.details() instanceof java.util.Map<?, ?> details && details.get("retryAfter") != null) {
+            res.setHeader("Retry-After", String.valueOf(details.get("retryAfter")));
+        }
         json.writeValue(res.getOutputStream(), body);
     }
 }

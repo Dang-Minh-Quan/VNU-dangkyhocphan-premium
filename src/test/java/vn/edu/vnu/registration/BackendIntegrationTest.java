@@ -43,7 +43,7 @@ import vn.edu.vnu.registration.domain.auth.model.Token;
 import static vn.edu.vnu.registration.domain.exception.BusinessException.error;
 import vn.edu.vnu.registration.domain.port.TokenGateway;
 
-@SpringBootTest(properties = {"app.rate-limit.ip=10000", "app.rate-limit.account=10000", "app.rate-limit.login=10000", "debug=false", "logging.level.root=WARN", "logging.level.org.springframework=WARN", "logging.level.vn.edu.vnu.registration.api.ApiSecurityFilter=WARN"})
+@SpringBootTest(properties = {"app.read-cache.ttl=30s", "app.rate-limit.ip=10000", "app.rate-limit.account=10000", "app.rate-limit.login=10000", "debug=false", "logging.level.root=WARN", "logging.level.org.springframework=WARN", "logging.level.vn.edu.vnu.registration.api.ApiSecurityFilter=WARN"})
 @AutoConfigureMockMvc
 class BackendIntegrationTest {
     private static final Instant NOW = Instant.parse("2026-10-25T03:00:00Z");
@@ -60,6 +60,7 @@ class BackendIntegrationTest {
     @Autowired EnrollmentRepository enrollments;
     @Autowired IdempotencyRepository idempotency;
     @Autowired TransactionRunner tx;
+    @Autowired vn.edu.vnu.registration.api.ApiReadCache readCache;
 
     static EmbeddedPostgres postgres() {
         try {
@@ -116,6 +117,8 @@ class BackendIntegrationTest {
 
     @BeforeEach
     void seed() {
+        // Mỗi test seed lại DB trực tiếp, không qua API ADMIN, nên phải xóa cache đọc.
+        readCache.invalidateAll();
         OWNER.execute("TRUNCATE idempotency_record, enrollment, section, registration_period, course, account RESTART IDENTITY CASCADE");
         for (int i = 1; i <= 24; i++) OWNER.update("INSERT INTO account (id, code, full_name, password_hash, role) VALUES (?, ?, ?, ?, 'STUDENT')", i, "SV" + i, "Sinh viên " + i, HASH);
         OWNER.update("INSERT INTO account (id, code, full_name, password_hash, role) VALUES (99, 'admin', 'Quản trị', ?, 'ADMIN')", HASH);
@@ -319,6 +322,63 @@ class BackendIntegrationTest {
         status(perform(admin(put("/api/v1/admin/registration")).contentType("application/json").content(json.writeValueAsString(closed))), 200);
         var invalid = new RegistrationPeriod(p.term(), NOW.plusSeconds(1), NOW, NOW.plusSeconds(3600), PeriodStatus.CLOSED, 9);
         code(perform(admin(put("/api/v1/admin/registration")).contentType("application/json").content(json.writeValueAsString(invalid))), 400, "VALIDATION_ERROR");
+    }
+
+    @Test
+    void readCacheServesStaleSeatsButEnrollStillChecksDatabase() throws Exception {
+        var first = perform(get("/api/v1/sections").param("term", "2026-1").param("limit", "1")); status(first, 200);
+        assertThat(first.getResponse().getHeader("X-Cache")).isEqualTo("MISS");
+        assertThat(first.getResponse().getContentType()).startsWith("application/json");
+        assertThat(body(first).path("items").get(0).path("availableSeats").asInt()).isEqualTo(30);
+
+        // Lớp 1 hết chỗ trên DB: trong TTL, /sections vẫn trả bản cache (cùng ETag) mà không truy vấn lại.
+        OWNER.execute("UPDATE section SET capacity=1 WHERE id=1");
+        status(enroll(2, "fill-last-seat", 1), 201);
+        var second = perform(get("/api/v1/sections").param("term", "2026-1").param("limit", "1")); status(second, 200);
+        assertThat(second.getResponse().getHeader("X-Cache")).isEqualTo("HIT");
+        assertThat(second.getResponse().getHeader("ETag")).isEqualTo(first.getResponse().getHeader("ETag"));
+        assertThat(second.getResponse().getContentAsString()).isEqualTo(first.getResponse().getContentAsString());
+        status(perform(get("/api/v1/sections").param("term", "2026-1").param("limit", "1").header("If-None-Match", first.getResponse().getHeader("ETag"))), 304);
+
+        // Dữ liệu cache cũ không làm sai ghi: đăng ký vẫn khóa lớp và đọc sĩ số thật trên DB.
+        code(enroll(1, "stale-cache", 1), 409, "SECTION_FULL");
+        assertThat(OWNER.queryForObject("SELECT enrolled_count FROM section WHERE id=1", Integer.class)).isEqualTo(1);
+
+        // Tham số khác là khóa cache khác.
+        var other = perform(get("/api/v1/sections").param("term", "2026-1").param("limit", "2")); status(other, 200);
+        assertThat(other.getResponse().getHeader("X-Cache")).isEqualTo("MISS");
+        assertThat(body(other).path("items").get(0).path("availableSeats").asInt()).isZero();
+    }
+
+    @Test
+    void adminWritesInvalidateReadCache() throws Exception {
+        var before = perform(get("/api/v1/sections").param("courseCode", "C1")); status(before, 200);
+        assertThat(body(before).path("items").size()).isEqualTo(2);
+        var registration = perform(get("/api/v1/registration")); status(registration, 200);
+        assertThat(body(registration).path("registration").path("creditLimit").asInt()).isEqualTo(9);
+
+        status(saveSection(10, new SectionRequestData("C1", "2026-1", "GV mới", 5, 1)), 201);
+        var after = perform(get("/api/v1/sections").param("courseCode", "C1")); status(after, 200);
+        assertThat(after.getResponse().getHeader("X-Cache")).isEqualTo("MISS");
+        assertThat(body(after).path("items").size()).isEqualTo(3);
+        assertThat(after.getResponse().getHeader("ETag")).isNotEqualTo(before.getResponse().getHeader("ETag"));
+
+        var period = new RegistrationPeriod("2026-1", NOW.minusSeconds(3600), NOW.minusSeconds(60), NOW.plusSeconds(3600), PeriodStatus.OPEN, 12);
+        status(perform(admin(put("/api/v1/admin/registration")).contentType("application/json").content(json.writeValueAsString(period))), 200);
+        var updated = perform(get("/api/v1/registration")); status(updated, 200);
+        assertThat(updated.getResponse().getHeader("X-Cache")).isEqualTo("MISS");
+        assertThat(body(updated).path("registration").path("creditLimit").asInt()).isEqualTo(12);
+        status(perform(get("/api/v1/registration").header("If-None-Match", registration.getResponse().getHeader("ETag"))), 200);
+    }
+
+    @Test
+    void cachedRegistrationKeepsFreshServerTime() throws Exception {
+        var first = perform(get("/api/v1/registration")); status(first, 200);
+        var second = perform(get("/api/v1/registration")); status(second, 200);
+        assertThat(second.getResponse().getHeader("X-Cache")).isEqualTo("HIT");
+        assertThat(second.getResponse().getHeader("ETag")).isEqualTo(first.getResponse().getHeader("ETag"));
+        assertThat(body(second).path("serverTime").asText()).isEqualTo(NOW.toString());
+        assertThat(second.getResponse().getHeader("X-Server-Time")).isEqualTo(NOW.toString());
     }
 
     private record SectionRequestData(

@@ -5,7 +5,10 @@ import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.security.SecurityScheme;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -13,6 +16,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.transaction.support.TransactionTemplate;
+import vn.edu.vnu.registration.auth.BulkheadPasswordVerifier;
 import vn.edu.vnu.registration.data.*;
 import vn.edu.vnu.registration.data.metrics.QueryTimer;
 import vn.edu.vnu.registration.domain.RegistrationService;
@@ -34,6 +38,9 @@ import static vn.edu.vnu.registration.domain.exception.BusinessException.error;
 
 @Configuration
 public class BackendConfig {
+    private static final Logger LOG = LoggerFactory.getLogger(BackendConfig.class);
+    private static final int BCRYPT_COST = 10;
+
     @Bean
     @ConditionalOnMissingBean
     public Clock clock() { return Clock.systemUTC(); }
@@ -78,14 +85,32 @@ public class BackendConfig {
     }
 
     @Bean
+    public BCryptPasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder(BCRYPT_COST);
+    }
+
+    @Bean
+    public BulkheadPasswordVerifier loginBulkhead(
+            BCryptPasswordEncoder encoder,
+            @Value("${app.login.bcrypt-concurrency:0}") int concurrency,
+            @Value("${app.login.bcrypt-max-wait-ms:0}") long maxWaitMillis,
+            @Value("${app.login.retry-after-seconds:1}") int retryAfterSeconds
+    ) {
+        int permits = BulkheadPasswordVerifier.resolveConcurrency(concurrency);
+        LOG.info("loginBulkhead bcryptCost={} maxConcurrent={} maxWaitMs={} retryAfterS={}", BCRYPT_COST, permits, maxWaitMillis, retryAfterSeconds);
+        return new BulkheadPasswordVerifier(encoder::matches, permits, maxWaitMillis, retryAfterSeconds);
+    }
+
+    @Bean
     public AuthService authService(
             AccountRepository aRepo,
             RegistrationPeriodRepository rRepo,
             ObjectProvider<TokenGateway> tokens,
+            BCryptPasswordEncoder encoder,
+            BulkheadPasswordVerifier loginBulkhead,
             Clock clock
     ) {
-        var encoder = new BCryptPasswordEncoder(10);
-        return new AuthService(aRepo, rRepo, tokens.getIfAvailable(BackendConfig::missingTokenGateway), encoder::matches, encoder.encode(UUID.randomUUID().toString()), clock);
+        return new AuthService(aRepo, rRepo, tokens.getIfAvailable(BackendConfig::missingTokenGateway), loginBulkhead, encoder.encode(UUID.randomUUID().toString()), clock);
     }
 
     @Bean

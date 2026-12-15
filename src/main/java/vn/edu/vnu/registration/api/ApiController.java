@@ -13,6 +13,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -47,9 +49,10 @@ public class ApiController {
     private final MemoryRateLimiter limiter;
     private final ObjectMapper json;
     private final Clock clock;
+    private final ApiReadCache cache;
 
-    public ApiController(RegistrationService service, MemoryRateLimiter limiter, ObjectMapper json, Clock clock) {
-        this.service = service; this.limiter = limiter; this.json = json; this.clock = clock;
+    public ApiController(RegistrationService service, MemoryRateLimiter limiter, ObjectMapper json, Clock clock, ApiReadCache cache) {
+        this.service = service; this.limiter = limiter; this.json = json; this.clock = clock; this.cache = cache;
     }
 
     @PostMapping("/auth/login")
@@ -82,8 +85,13 @@ public class ApiController {
     @ApiResponse(responseCode = "304", description = "ETag khớp; giờ hiện tại ở X-Server-Time", content = @Content)
     public ResponseEntity<?> registration(HttpServletRequest request) {
         allowedQueries(request, Set.of());
-        var body = service.registration();
-        return cached(request, body, body.get("registration"));
+        var cached = cache.registration().get("current", () -> {
+            var body = service.registration();
+            return new ApiReadCache.CachedRegistration(body, etag(toJson(body.get("registration"))));
+        });
+        Map<String, Object> body = new LinkedHashMap<>(cached.value().body());
+        body.put("serverTime", clock.instant());
+        return conditional(request, cached.value().etag(), body, cached.hit());
     }
 
     @GetMapping("/sections")
@@ -100,8 +108,12 @@ public class ApiController {
             HttpServletRequest request
     ) {
         allowedQueries(request, Set.of("term", "courseCode", "q", "hasSeats", "cursor", "limit"));
-        var body = service.sections(new SectionQuery(term, courseCode, q, hasSeats, cursor, limit));
-        return cached(request, body, body);
+        var query = new SectionQuery(term, courseCode, q, hasSeats, cursor, limit);
+        var cached = cache.sections().get(query, () -> {
+            byte[] body = toJson(service.sections(query));
+            return new ApiReadCache.CachedJson(body, etag(body));
+        });
+        return conditional(request, cached.value().etag(), cached.value().json(), cached.hit());
     }
 
     @GetMapping("/enrollments")
@@ -151,6 +163,7 @@ public class ApiController {
             @Valid @RequestBody SectionRequest request
     ) {
         var outcome = service.saveSection(sectionId, request.toDomain());
+        cache.invalidateAll();
         return ResponseEntity.status(outcome.status()).body(outcome.body());
     }
 
@@ -161,7 +174,9 @@ public class ApiController {
     public RegistrationPeriod savePeriod(
             @Valid @RequestBody PeriodRequest request
     ) {
-        return service.savePeriod(request.toDomain());
+        var saved = service.savePeriod(request.toDomain());
+        cache.invalidateAll();
+        return saved;
     }
 
     @GetMapping("/health")
@@ -177,15 +192,27 @@ public class ApiController {
             throw error(400, "VALIDATION_ERROR", "Tham số truy vấn không được hỗ trợ hoặc bị lặp.");
         }
     }
-    private ResponseEntity<?> cached(HttpServletRequest request, Object body, Object version) {
+    private ResponseEntity<?> conditional(HttpServletRequest request, String etag, Object body, boolean hit) {
+        var headers = new HttpHeaders();
+        headers.setETag(etag); headers.setCacheControl("private, max-age=0, must-revalidate");
+        headers.setVary(List.of("Authorization")); headers.set("X-Server-Time", clock.instant().toString());
+        headers.set("X-Cache", hit ? "HIT" : "MISS");
+        String condition = request.getHeader("If-None-Match");
+        boolean matches = condition != null && Arrays.stream(condition.split(",")).map(String::trim).anyMatch(v -> v.equals("*") || v.replaceFirst("^W/", "").equals(etag));
+        if (matches) return new ResponseEntity<>(headers, HttpStatus.NOT_MODIFIED);
+        if (body instanceof byte[]) headers.setContentType(MediaType.APPLICATION_JSON);
+        return new ResponseEntity<>(body, headers, HttpStatus.OK);
+    }
+
+    private byte[] toJson(Object value) {
         try {
-            String etag = "\"" + HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(json.writeValueAsString(version).getBytes(StandardCharsets.UTF_8))) + "\"";
-            var headers = new HttpHeaders();
-            headers.setETag(etag); headers.setCacheControl("private, max-age=0, must-revalidate");
-            headers.setVary(List.of("Authorization")); headers.set("X-Server-Time", clock.instant().toString());
-            String condition = request.getHeader("If-None-Match");
-            boolean matches = condition != null && Arrays.stream(condition.split(",")).map(String::trim).anyMatch(v -> v.equals("*") || v.replaceFirst("^W/", "").equals(etag));
-            return new ResponseEntity<>(matches ? null : body, headers, matches ? 304 : 200);
-        } catch (NoSuchAlgorithmException | JsonProcessingException e) { throw new IllegalStateException(e); }
+            return json.writeValueAsBytes(value);
+        } catch (JsonProcessingException e) { throw new IllegalStateException(e); }
+    }
+
+    private static String etag(byte[] content) {
+        try {
+            return "\"" + HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(content)) + "\"";
+        } catch (NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
     }
 }
