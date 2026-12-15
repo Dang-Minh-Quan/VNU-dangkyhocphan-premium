@@ -13,7 +13,20 @@ const accounts = new SharedArray('accounts', function () {
 const BASE_URL = __ENV.BASE_URL || 'http://localhost:8080/api/v1';
 const PASSWORD = __ENV.STUDENT_PASSWORD || 'password123';
 const TARGET_VUS = parseInt(__ENV.VUS || '100', 10);
-const TOTAL_REQUESTS = parseInt(__ENV.TOTAL_REQUESTS || '1000', 10);
+const OFFSET = parseInt(__ENV.ACCOUNT_OFFSET || '0', 10);
+
+// Kiểm tra cấu hình tài khoản trước khi chạy
+if (
+  !Number.isInteger(TARGET_VUS) ||
+  TARGET_VUS <= 0 ||
+  !Number.isInteger(OFFSET) ||
+  OFFSET < 0 ||
+  OFFSET + TARGET_VUS > accounts.length
+) {
+  throw new Error(
+    `Invalid account configuration: VUS=${TARGET_VUS}, OFFSET=${OFFSET}, accounts=${accounts.length}`
+  );
+}
 
 export const options = {
   scenarios: {
@@ -30,12 +43,15 @@ export const options = {
   },
   thresholds: {
     login_duration_ms: ['p(95)<2000'],
-    error_rate: ['rate<0.05'],
+    error_rate: ['rate<0.01'],
   },
 };
 
 export default function () {
-  const account = accounts[__VU % accounts.length];
+  // Mỗi VU sử dụng một tài khoản riêng
+  const accountIndex = OFFSET + __VU - 1;
+  const account = accounts[accountIndex];
+
   const payload = JSON.stringify({
     code: account.code,
     password: PASSWORD,
@@ -48,22 +64,31 @@ export default function () {
   };
 
   const start = Date.now();
-  const res = http.post(`${BASE_URL}/auth/login`, payload, params);
+  const res = http.post(
+    `${BASE_URL}/auth/login`,
+    payload,
+    params
+  );
   loginDuration.add(Date.now() - start);
 
+  let hasAccessToken = false;
+
+  if (res.status === 200) {
+    try {
+      const body = JSON.parse(res.body);
+      hasAccessToken =
+        typeof body.accessToken === 'string' &&
+        body.accessToken.length > 0;
+    } catch (e) {
+      // Phản hồi không đúng định dạng JSON
+    }
+  }
+
   const success = check(res, {
-    'status is 200': (r) => r.status === 200,
-    'has accessToken': (r) => {
-      try {
-        const body = JSON.parse(r.body);
-        return body && body.accessToken !== undefined;
-      } catch (e) {
-        return false;
-      }
-    },
+    'login status is 200': (r) => r.status === 200,
+    'login returns accessToken': () => hasAccessToken,
   });
 
   errorRate.add(!success);
   sleep(1);
 }
-
