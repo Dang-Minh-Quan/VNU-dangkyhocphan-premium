@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import vn.edu.vnu.registration.domain.exception.BusinessException;
 import vn.edu.vnu.registration.domain.port.PasswordVerifier;
-
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.Map;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -234,5 +234,59 @@ class BulkheadPasswordVerifierTest {
             catch (InterruptedException e) { Thread.currentThread().interrupt(); }
             return true;
         }
+    }
+
+    @Test
+    void interruptedWaiterIsRejectedAndInterruptStatusIsRestored() throws Exception {
+      var gate = new BlockingDelegate(1);
+      var verifier = new BulkheadPasswordVerifier(gate, 1, 5_000, 2);
+      var pool = Executors.newSingleThreadExecutor();
+
+      var waiterFinished = new CountDownLatch(1);
+      var interruptRestored = new AtomicBoolean(false);
+      var rejectedCorrectly = new AtomicBoolean(false);
+
+      try {
+        var holder = pool.submit(() -> verifier.matches("x", "h"));
+        assertThat(gate.entered.await(5, TimeUnit.SECONDS)).isTrue();
+
+        Thread waiter = new Thread(() -> {
+          try {
+            verifier.matches("x", "h");
+          } catch (BusinessException e) {
+            interruptRestored.set(Thread.currentThread().isInterrupted());
+            rejectedCorrectly.set(
+                e.status() == 503
+                    && e.body().code().equals("LOGIN_BUSY")
+            );
+          } finally {
+            waiterFinished.countDown();
+          }
+        });
+
+        waiter.start();
+
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (verifier.waiting() == 0 && System.nanoTime() < deadline) {
+          Thread.sleep(5);
+        }
+
+        assertThat(verifier.waiting()).isEqualTo(1);
+
+        waiter.interrupt();
+
+        assertThat(waiterFinished.await(5, TimeUnit.SECONDS)).isTrue();
+        assertThat(rejectedCorrectly).isTrue();
+        assertThat(interruptRestored).isTrue();
+        assertThat(verifier.waiting()).isZero();
+
+        gate.release.countDown();
+        assertThat(holder.get(5, TimeUnit.SECONDS)).isTrue();
+        assertThat(verifier.inFlight()).isZero();
+
+      } finally {
+        gate.release.countDown();
+        pool.shutdownNow();
+      }
     }
 }

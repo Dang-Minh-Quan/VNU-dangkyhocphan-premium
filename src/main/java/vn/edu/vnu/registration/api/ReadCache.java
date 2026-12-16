@@ -26,6 +26,8 @@ public final class ReadCache<K, V> {
 
     private record Entry<V>(V value, long expiresAt) {}
 
+    private final Object admissionLock = new Object();
+
     private final long ttlNanos;
     private final int maxEntries;
     private final LongSupplier nanoTime;
@@ -44,54 +46,82 @@ public final class ReadCache<K, V> {
         return ttlNanos > 0;
     }
 
-    public Result<V> get(K key, Supplier<V> loader) {
-        if (!enabled()) {
-            misses.increment();
-            return new Result<>(loader.get(), false);
-        }
-        while (true) {
-            var current = entries.get(key);
-            if (current != null && !current.isDone()) {
-                hits.increment();
-                return new Result<>(await(current).value(), true);
-            }
-            if (current != null && !current.isCompletedExceptionally()) {
-                var entry = current.join();
-                if (nanoTime.getAsLong() - entry.expiresAt() < 0) {
-                    hits.increment();
-                    return new Result<>(entry.value(), true);
-                }
-            }
-            if (current == null && entries.size() >= maxEntries) {
-                entries.entrySet().removeIf(e -> expired(e.getValue()));
-                if (entries.size() >= maxEntries) {
-                    misses.increment();
-                    return new Result<>(loader.get(), false);
-                }
-            }
-            var mine = new CompletableFuture<Entry<V>>();
-            boolean claimed = current == null ? entries.putIfAbsent(key, mine) == null : entries.replace(key, current, mine);
-            if (!claimed) {
-                continue;
-            }
-            misses.increment();
-            long startedAt = generation.get();
-            try {
-                V value = loader.get();
-                mine.complete(new Entry<>(value, nanoTime.getAsLong() + ttlNanos));
-                if (generation.get() != startedAt) {
-                    entries.remove(key, mine);
-                }
-                return new Result<>(value, false);
-            } catch (RuntimeException | Error e) {
-                entries.remove(key, mine);
-                mine.completeExceptionally(e);
-                throw e;
-            }
-        }
+
+  public Result<V> get(K key, Supplier<V> loader) {
+    if (!enabled()) {
+      misses.increment();
+      return new Result<>(loader.get(), false);
     }
 
-    public void invalidateAll() {
+    while (true) {
+      var current = entries.get(key);
+
+      if (current != null && !current.isDone()) {
+        hits.increment();
+        return new Result<>(await(current).value(), true);
+      }
+
+      if (current != null && !current.isCompletedExceptionally()) {
+        var entry = current.join();
+
+        if (nanoTime.getAsLong() - entry.expiresAt() < 0) {
+          hits.increment();
+          return new Result<>(entry.value(), true);
+        }
+      }
+
+      var mine = new CompletableFuture<Entry<V>>();
+
+      if (current == null) {
+        boolean bypass = false;
+
+        synchronized (admissionLock) {
+          current = entries.get(key);
+
+          if (current != null) {
+            continue;
+          }
+
+          entries.entrySet().removeIf(e -> expired(e.getValue()));
+
+          if (entries.size() >= maxEntries) {
+            bypass = true;
+          } else if (entries.putIfAbsent(key, mine) != null) {
+            continue;
+          }
+        }
+
+        if (bypass) {
+          misses.increment();
+          return new Result<>(loader.get(), false);
+        }
+      }
+      misses.increment();
+      long startedAt = generation.get();
+
+      try {
+        V value = loader.get();
+
+        mine.complete(new Entry<>(
+            value,
+            nanoTime.getAsLong() + ttlNanos
+        ));
+
+        if (generation.get() != startedAt) {
+          entries.remove(key, mine);
+        }
+
+        return new Result<>(value, false);
+
+      } catch (RuntimeException | Error e) {
+        entries.remove(key, mine);
+        mine.completeExceptionally(e);
+        throw e;
+      }
+    }
+  }
+
+  public void invalidateAll() {
         generation.incrementAndGet();
         entries.clear();
     }

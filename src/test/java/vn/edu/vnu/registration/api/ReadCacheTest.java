@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.*;
 
@@ -130,5 +131,54 @@ class ReadCacheTest {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
+    }
+
+    @Test
+    void concurrentDistinctKeysNeverExceedMaxEntries() throws Exception {
+      int maxEntries = 3;
+      int workers = 64;
+
+      var cache = cache(SECOND, maxEntries);
+      var pool = Executors.newFixedThreadPool(workers);
+      var ready = new CountDownLatch(workers);
+      var start = new CountDownLatch(1);
+      var loadersStarted = new CountDownLatch(workers);
+      var release = new CountDownLatch(1);
+
+      try {
+        var futures = new ArrayList<Future<ReadCache.Result<Integer>>>();
+
+        for (int i = 0; i < workers; i++) {
+          final int key = i;
+
+          futures.add(pool.submit(() -> {
+            ready.countDown();
+            start.await();
+
+            return cache.get("key-" + key, () -> {
+              loadersStarted.countDown();
+              await(release);
+              return key;
+            });
+          }));
+        }
+
+        assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+        start.countDown();
+
+        assertThat(loadersStarted.await(5, TimeUnit.SECONDS)).isTrue();
+        assertThat(cache.size()).isLessThanOrEqualTo(maxEntries);
+
+        release.countDown();
+
+        for (var future : futures) {
+          assertThat(future.get(5, TimeUnit.SECONDS)).isNotNull();
+        }
+
+        assertThat(cache.size()).isLessThanOrEqualTo(maxEntries);
+      } finally {
+        release.countDown();
+        pool.shutdownNow();
+      }
     }
 }
