@@ -34,7 +34,7 @@ Nạp dữ liệu mẫu trên máy chạy PostgreSQL:
 ```bash
 docker compose up -d postgres
 docker compose exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
-  -v pw='password123' -v students=1000 -v period_status=OPEN -f - < docker/seed/seed_dev.sql
+  -v pw='password123' -v students=10000 -v period_status=OPEN -f - < docker/seed/seed_dev.sql
 ```
 
 Mật khẩu `password123` chỉ dùng cho môi trường thử; `STUDENT_PASSWORD` ở các lệnh dưới phải trùng với giá trị này.
@@ -56,7 +56,7 @@ k6 run -e BASE_URL=http://localhost:8080/api/v1 -e STUDENT_PASSWORD=password123 
   load/k6/full_scenario.js
 ```
 
-Chia tải cho hai máy client qua Tailscale, mỗi máy 500 tài khoản. Máy 1 dùng SV00001 đến SV00500:
+Chia tải cho hai máy client qua Tailscale, mỗi máy dùng một dải tài khoản riêng (`accounts.json` có 10.000 tài khoản SV00001..SV10000). Ví dụ 500 VU mỗi máy, máy 1 dùng SV00001 đến SV00500:
 
 ```bash
 k6 run -e BASE_URL=http://<tailscale-ip-backend>:8080/api/v1 -e STUDENT_PASSWORD=password123 \
@@ -77,3 +77,7 @@ bash load/scripts/run_invariants.sh
 ```
 
 Mọi truy vấn trong `invariants.sql` phải trả 0 dòng.
+
+## Chạy 10.000 VU từ một máy
+
+Bộ giới hạn tốc độ giữ tối đa `RATE_LIMIT_MAX_KEYS` key (mặc định 20.000). 10.000 sinh viên từ một IP cần 1 key IP + 10.000 key tài khoản + 10.000 key đăng nhập, nên khi đo phải nâng biến này (notebook Kaggle đặt 200.000) cùng với `RATE_LIMIT_IP`, `RATE_LIMIT_ACCOUNT`, `RATE_LIMIT_LOGIN`.

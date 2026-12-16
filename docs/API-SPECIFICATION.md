@@ -224,8 +224,11 @@ Mọi endpoint có thể trả các lỗi chung sau:
 | 429 | `RATE_LIMITED` | Quá giới hạn; header `Retry-After` tính bằng giây |
 | 500 | `INTERNAL_ERROR` | Lỗi nội bộ, giao dịch đã rollback |
 | 503 | `AUTH_NOT_CONFIGURED` hoặc `SERVICE_UNAVAILABLE` | Chưa cấu hình `JWT_SECRET` hoặc dịch vụ tạm ngưng; có thể gửi lại |
+| 503 | `LOGIN_BUSY` | Chỉ ở `POST /auth/login`: số lượt kiểm tra mật khẩu đang chạy đã chạm giới hạn; header `Retry-After` tính bằng giây, gửi lại sau |
 
 Giới hạn tốc độ mặc định: 600 yêu cầu mỗi phút theo IP, 120 theo tài khoản, 10 lần đăng nhập mỗi phút. Chỉnh bằng biến môi trường.
+
+Bulkhead đăng nhập: số lượt bcrypt chạy cùng lúc mặc định bằng số lõi CPU (`LOGIN_BCRYPT_CONCURRENCY`, 0 = số lõi). Khi đầy, request chờ tối đa `LOGIN_BCRYPT_MAX_WAIT_MS` (mặc định 0, tức từ chối ngay) theo thứ tự đến trước vào trước, rồi nhận 503 `LOGIN_BUSY` với `Retry-After: LOGIN_RETRY_AFTER_SECONDS` (mặc định 1). Số request được chờ cùng lúc tối đa `LOGIN_BCRYPT_MAX_QUEUE` (mặc định 64), vì mỗi request đang chờ giữ một luồng Tomcat; khi hàng chờ đầy, request mới nhận 503 ngay.
 
 ## 5. Gửi lặp an toàn (`Idempotency-Key`)
 

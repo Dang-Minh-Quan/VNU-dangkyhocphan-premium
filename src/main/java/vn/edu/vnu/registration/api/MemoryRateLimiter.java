@@ -1,5 +1,6 @@
 package vn.edu.vnu.registration.api;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import vn.edu.vnu.registration.domain.exception.BusinessException;
@@ -13,20 +14,30 @@ public class MemoryRateLimiter {
     private record Window(long expires, int count) {}
     private final Map<String, Window> windows = new HashMap<>();
     private final Clock clock;
-    private final int ipLimit, accountLimit, loginLimit;
+    /** Số key mặc định giữ trong bộ nhớ; key mới vượt mức này bị từ chối 429 để chặn tràn RAM. */
+    public static final int DEFAULT_MAX_KEYS = 20_000;
+    private final int ipLimit, accountLimit, loginLimit, maxKeys;
     private long nextCleanup;
 
+    public MemoryRateLimiter(Clock clock, int ipLimit, int accountLimit, int loginLimit) {
+        this(clock, ipLimit, accountLimit, loginLimit, DEFAULT_MAX_KEYS);
+    }
+
+    @Autowired
     public MemoryRateLimiter(
             Clock clock,
             @Value("${app.rate-limit.ip}") int ipLimit,
             @Value("${app.rate-limit.account}") int accountLimit,
-            @Value("${app.rate-limit.login}") int loginLimit
+            @Value("${app.rate-limit.login}") int loginLimit,
+            @Value("${app.rate-limit.max-keys:" + DEFAULT_MAX_KEYS + "}") int maxKeys
     ) {
         if (ipLimit < 1 || accountLimit < 1 || loginLimit < 1) throw new IllegalArgumentException("Rate limits must be positive");
+        if (maxKeys < 1) throw new IllegalArgumentException("Rate limiter max keys must be positive");
         this.clock = clock;
         this.ipLimit = ipLimit;
         this.accountLimit = accountLimit;
         this.loginLimit = loginLimit;
+        this.maxKeys = maxKeys;
     }
 
     public void ip(String ip) {
@@ -48,7 +59,7 @@ public class MemoryRateLimiter {
         if (now >= nextCleanup) { windows.entrySet().removeIf(e -> e.getValue().expires() <= now); nextCleanup = now + 60_000; }
         var current = windows.get(key);
         if (current == null || current.expires() <= now) {
-            if (current == null && windows.size() >= 20_000) throw limited(60);
+            if (current == null && windows.size() >= maxKeys) throw limited(60);
             windows.put(key, new Window(now + 60_000, 1));
             return;
         }

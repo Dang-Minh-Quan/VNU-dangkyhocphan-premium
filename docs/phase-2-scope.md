@@ -44,6 +44,8 @@ Chỉ số chính là p95 và thông lượng, vì pha 1 đã có số đo để
 
 Các hướng dưới đây chưa được chốt. Hướng nào không cải thiện số đo sẽ loại bỏ sau.
 
+> Cập nhật 15/12/2026: hướng rút gọn cho 2 ngày (N1 bulkhead bcrypt, N2 cache đọc và cỡ pool, N3 chuẩn hóa bộ đo) nằm trong [phase-2-to-be.md](phase-2-to-be.md); lý do chọn và hoãn trong [phase-2-adr.md](phase-2-adr.md).
+
 1. Sửa kịch bản k6 để mỗi VU đăng nhập một lần; đo riêng luồng đăng nhập. Không ảnh hưởng tính đúng.
 2. Xem lại cost factor bcrypt hoặc tách đăng nhập khỏi đường đăng ký. Giảm cost làm mật khẩu kém an toàn hơn, cần cân nhắc.
 3. Chỉnh pool kết nối, index, truy vấn kiểm ràng buộc để giữ khóa `account` và `section` ngắn hơn. An toàn nếu giữ đúng thứ tự khóa.

@@ -9,6 +9,16 @@ const cancelDuration = new Trend('cancel_duration_ms');
 const errorRate = new Rate('error_rate');
 const idempotentReplays = new Counter('idempotent_replays');
 
+// 503 LOGIN_BUSY là hệ thống chủ động từ chối khi quá tải (ADR-08): đếm riêng, không tính vào error_rate.
+const loginBusy = new Counter('login_busy');
+const loginSuccess = new Counter('login_success');
+// Thời gian một sinh viên chờ từ lượt đăng nhập đầu tiên đến khi vào được (gồm cả các lần thử lại).
+const loginWait = new Trend('login_wait_ms');
+const loginOkDuration = new Trend('login_ok_duration_ms');
+const sectionsDuration = new Trend('sections_duration_ms');
+const registrationDuration = new Trend('registration_duration_ms');
+const cacheHit = new Rate('cache_hit');
+
 const accounts = new SharedArray('accounts', function () {
   return JSON.parse(open('./accounts.json'));
 });
@@ -20,6 +30,7 @@ const OFFSET = parseInt(__ENV.ACCOUNT_OFFSET || '0', 10);
 
 let account = null;
 let token = null;
+let firstLoginAt = null;
 
 // Đảm bảo đủ tài khoản riêng cho toàn bộ VU
 if (
@@ -53,6 +64,27 @@ export const options = {
   },
 };
 
+function isLoginBusy(res) {
+  if (res.status !== 503) return false;
+  try {
+    return JSON.parse(res.body).code === 'LOGIN_BUSY';
+  } catch (e) {
+    return false;
+  }
+}
+
+// Chờ đúng số giây server yêu cầu trong Retry-After (mặc định 1 s).
+function retryAfterSeconds(res) {
+  const v = parseInt(res.headers['Retry-After'] || '1', 10);
+  return Number.isFinite(v) && v > 0 ? v : 1;
+}
+
+// X-Cache chỉ có khi backend bật cache đọc (N2).
+function recordCache(res) {
+  const v = res.headers['X-Cache'];
+  if (v === 'HIT' || v === 'MISS') cacheHit.add(v === 'HIT');
+}
+
 export default function () {
   // Mỗi VU được gán một tài khoản riêng
   if (account === null) {
@@ -68,6 +100,7 @@ export default function () {
     });
 
     const loginStart = Date.now();
+    if (firstLoginAt === null) firstLoginAt = loginStart;
     const loginRes = http.post(
       `${BASE_URL}/auth/login`,
       loginPayload,
@@ -76,6 +109,13 @@ export default function () {
       }
     );
     loginDuration.add(Date.now() - loginStart);
+
+    if (isLoginBusy(loginRes)) {
+      loginBusy.add(1);
+      check(loginRes, { 'login busy has Retry-After': (r) => !!r.headers['Retry-After'] });
+      sleep(retryAfterSeconds(loginRes));
+      return;
+    }
 
     let accessToken = null;
 
@@ -87,23 +127,26 @@ export default function () {
       }
     }
 
-    const loginSuccess =
+    const loginOk =
       loginRes.status === 200 &&
       typeof accessToken === 'string' &&
       accessToken.length > 0;
 
-    errorRate.add(!loginSuccess);
+    errorRate.add(!loginOk);
 
     check(loginRes, {
       'login status is 200': (r) => r.status === 200,
-      'login returns access token': () => loginSuccess,
+      'login returns access token': () => loginOk,
     });
 
-    if (!loginSuccess) {
+    if (!loginOk) {
       sleep(1);
       return;
     }
 
+    loginSuccess.add(1);
+    loginOkDuration.add(loginRes.timings.duration);
+    loginWait.add(Date.now() - firstLoginAt);
     token = accessToken;
   }
 
@@ -119,6 +162,8 @@ export default function () {
     `${BASE_URL}/registration`,
     authHeaders
   );
+  registrationDuration.add(registrationRes.timings.duration);
+  recordCache(registrationRes);
 
   errorRate.add(registrationRes.status !== 200);
 
@@ -131,6 +176,8 @@ export default function () {
     `${BASE_URL}/sections?hasSeats=true&limit=10`,
     authHeaders
   );
+  sectionsDuration.add(sectionsRes.timings.duration);
+  recordCache(sectionsRes);
 
   check(sectionsRes, {
     'sections status is 200': (r) => r.status === 200,
@@ -249,3 +296,4 @@ export default function () {
 
   sleep(1);
 }
+

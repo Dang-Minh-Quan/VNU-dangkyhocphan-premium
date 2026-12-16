@@ -63,6 +63,29 @@ class CoreRulesTest {
         assertThatCode(() -> limiter.ip("127.0.0.1")).doesNotThrowAnyException();
     }
 
+    @Test void rateLimiterKeyCapIsConfigurable() {
+        var clock = new MutableClock();
+        var small = new MemoryRateLimiter(clock, 100, 100, 100, 2);
+        small.ip("127.0.0.1"); small.account(1);
+        assertThatThrownBy(() -> small.login("SV00001")).isInstanceOfSatisfying(BusinessException.class, e -> {
+            assertThat(e.status()).isEqualTo(429);
+            assertThat(e.body().details()).isEqualTo(java.util.Map.of("retryAfter", 60));
+        });
+        assertThatCode(() -> small.ip("127.0.0.1")).doesNotThrowAnyException();
+
+        // 10.000 SV từ một IP: 1 key IP + 10.000 key tài khoản + 10.000 key đăng nhập = 20.001 key
+        var defaults = new MemoryRateLimiter(clock, 1_000_000, 100, 100);
+        var raised = new MemoryRateLimiter(clock, 1_000_000, 100, 100, 50_000);
+        for (int i = 1; i <= 10_000; i++) {
+            defaults.ip("127.0.0.1"); raised.ip("127.0.0.1");
+            defaults.login("SV" + i); raised.login("SV" + i);
+            if (i < 10_000) { defaults.account(i); raised.account(i); }
+        }
+        assertThatThrownBy(() -> defaults.account(10_000)).isInstanceOf(BusinessException.class);
+        assertThatCode(() -> raised.account(10_000)).doesNotThrowAnyException();
+        assertThatThrownBy(() -> new MemoryRateLimiter(clock, 1, 1, 1, 0)).isInstanceOf(IllegalArgumentException.class);
+    }
+
     @Test void missingJwtNeverAcceptsBearerOrIssuesToken() {
         var gateway = BackendConfig.missingTokenGateway();
         assertThatThrownBy(() -> gateway.verify("anything")).isInstanceOfSatisfying(BusinessException.class, e -> {

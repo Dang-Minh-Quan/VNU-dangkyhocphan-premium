@@ -1,0 +1,35 @@
+flowchart LR
+    K6["k6<br/>đăng nhập một lần mỗi VU"] --> SEC
+
+    subgraph APP["Backend Spring Boot (một instance)"]
+        direction LR
+        SEC["ApiSecurityFilter<br/>JWT, rate limit (giới hạn đọc từ cấu hình)"]
+        API["ApiController"]
+        subgraph LOGIN["Đăng nhập"]
+            BH["N1: Bulkhead bcrypt<br/>Semaphore N lượt<br/>hết chỗ → 503 LOGIN_BUSY + Retry-After"]
+            BC["BCrypt cost 10<br/>(giữ nguyên)"]
+        end
+        subgraph READ["Đọc"]
+            RC["N2: Cache trong bộ nhớ<br/>TTL READ_CACHE_TTL (1 s)<br/>/sections theo bộ tham số, /registration"]
+        end
+        TX["Đăng ký / hủy<br/>giao dịch, khóa account rồi section<br/>(không đổi)"]
+    end
+
+    SEC --> API
+    API -->|POST /auth/login| BH --> BC
+    API -->|GET /sections, /registration| RC
+    API -->|POST, DELETE /enrollments| TX
+    RC -->|cache trượt| POOL
+    TX --> POOL
+    BC -.->|đọc account| POOL
+    POOL["N2: HikariCP<br/>thử 10 và 20"] --> PG[("PostgreSQL<br/>nguồn dữ liệu có thẩm quyền")]
+
+    NOTE["Số chỗ trong cache chỉ để hiển thị (cũ tối đa một TTL, 1 s).<br/>Giao dịch đọc DB để quyết định cấp chỗ."]
+    NOTE -.-> RC
+
+    classDef new fill:#fff7ed,stroke:#ea580c,color:#111827
+    classDef app fill:#ecfeff,stroke:#0891b2,color:#111827
+    classDef database fill:#f0fdf4,stroke:#16a34a,color:#111827
+    class BH,RC,POOL new
+    class SEC,API,BC,TX app
+    class PG database

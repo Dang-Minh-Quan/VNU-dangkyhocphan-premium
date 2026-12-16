@@ -1,10 +1,14 @@
 import http from 'k6/http';
 import { check, sleep } from 'k6';
-import { Trend, Rate } from 'k6/metrics';
+import { Trend, Rate, Counter } from 'k6/metrics';
 import { SharedArray } from 'k6/data';
 
 const loginDuration = new Trend('login_duration_ms');
 const errorRate = new Rate('error_rate');
+// 503 LOGIN_BUSY là từ chối chủ động khi quá tải (ADR-08): đếm riêng, không tính vào error_rate.
+const loginBusy = new Counter('login_busy');
+const loginSuccess = new Counter('login_success');
+const loginOkDuration = new Trend('login_ok_duration_ms');
 
 const accounts = new SharedArray('accounts', function () {
   return JSON.parse(open('./accounts.json'));
@@ -71,6 +75,13 @@ export default function () {
   );
   loginDuration.add(Date.now() - start);
 
+  if (res.status === 503 && isLoginBusy(res)) {
+    loginBusy.add(1);
+    check(res, { 'login busy has Retry-After': (r) => !!r.headers['Retry-After'] });
+    sleep(retryAfterSeconds(res));
+    return;
+  }
+
   let hasAccessToken = false;
 
   if (res.status === 200) {
@@ -90,5 +101,23 @@ export default function () {
   });
 
   errorRate.add(!success);
+  if (success) {
+    loginSuccess.add(1);
+    loginOkDuration.add(res.timings.duration);
+  }
   sleep(1);
+}
+
+function isLoginBusy(res) {
+  try {
+    return JSON.parse(res.body).code === 'LOGIN_BUSY';
+  } catch (e) {
+    return false;
+  }
+}
+
+// Chờ đúng số giây server yêu cầu trong Retry-After (mặc định 1 s).
+function retryAfterSeconds(res) {
+  const v = parseInt(res.headers['Retry-After'] || '1', 10);
+  return Number.isFinite(v) && v > 0 ? v : 1;
 }
