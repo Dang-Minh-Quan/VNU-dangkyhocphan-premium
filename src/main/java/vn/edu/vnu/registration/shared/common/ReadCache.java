@@ -94,6 +94,9 @@ public final class ReadCache<K, V> {
                     misses.increment();
                     return new Result<>(loader.get(), false);
                 }
+            } else if (!entries.replace(key, current, mine)) {
+                // Mục cũ đã hết hạn hoặc lỗi: thay bằng mục mới; luồng khác thay trước thì đọc lại.
+                continue;
             }
             misses.increment();
             long startedAt = generation.get();
