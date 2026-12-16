@@ -95,6 +95,78 @@ class BulkheadPasswordVerifierTest {
     }
 
     @Test
+    void rejectsImmediatelyWhenWaitQueueIsFull() throws Exception {
+        var gate = new BlockingDelegate(1);
+        var verifier = new BulkheadPasswordVerifier(gate, 1, 5_000, 1, 2);
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            var holder = pool.submit(() -> verifier.matches("x", "h"));
+            assertThat(gate.entered.await(5, TimeUnit.SECONDS)).isTrue();
+            var waiter = pool.submit(() -> verifier.matches("x", "h"));
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (verifier.waiting() < 1 && System.nanoTime() < deadline) Thread.sleep(5);
+            assertThat(verifier.waiting()).isEqualTo(1);
+
+            long start = System.nanoTime();
+            var busy = catchThrowableOfType(BusinessException.class, () -> verifier.matches("x", "h"));
+            long elapsedMs = (System.nanoTime() - start) / 1_000_000;
+            assertThat(busy.status()).isEqualTo(503);
+            assertThat(busy.body().details()).isEqualTo(Map.of("retryAfter", 2));
+            assertThat(elapsedMs).as("full queue must reject without waiting").isLessThan(500);
+            assertThat(verifier.rejectedCount()).isEqualTo(1);
+
+            gate.release.countDown();
+            assertThat(holder.get(5, TimeUnit.SECONDS)).isTrue();
+            assertThat(waiter.get(5, TimeUnit.SECONDS)).isTrue();
+            assertThat(verifier.waiting()).isZero();
+            assertThat(verifier.inFlight()).isZero();
+        } finally {
+            gate.release.countDown();
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void boundedQueueNeverExceedsLimitsUnderLoad() throws Exception {
+        var current = new AtomicInteger();
+        var peak = new AtomicInteger();
+        var peakWaiting = new AtomicInteger();
+        var holder = new BulkheadPasswordVerifier[1];
+        PasswordVerifier slow = (raw, hash) -> {
+            int now = current.incrementAndGet();
+            peak.accumulateAndGet(now, Math::max);
+            peakWaiting.accumulateAndGet(holder[0].waiting(), Math::max);
+            try { Thread.sleep(5); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+            current.decrementAndGet();
+            return true;
+        };
+        var verifier = new BulkheadPasswordVerifier(slow, 2, 2_000, 4, 1);
+        holder[0] = verifier;
+        var pool = Executors.newFixedThreadPool(32);
+        var ok = new AtomicInteger();
+        var busy = new AtomicInteger();
+        try {
+            var tasks = new java.util.ArrayList<Future<?>>();
+            for (int i = 0; i < 400; i++) {
+                tasks.add(pool.submit(() -> {
+                    try { verifier.matches("x", "h"); ok.incrementAndGet(); }
+                    catch (BusinessException e) { busy.incrementAndGet(); }
+                }));
+            }
+            for (var t : tasks) t.get(60, TimeUnit.SECONDS);
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(peak.get()).isLessThanOrEqualTo(2);
+        assertThat(peakWaiting.get()).isLessThanOrEqualTo(4);
+        assertThat(ok.get() + busy.get()).isEqualTo(400);
+        assertThat(busy.get()).as("32 threads vs 2 permits + 4 waiters must shed load").isPositive();
+        assertThat(busy.get()).isEqualTo((int) verifier.rejectedCount());
+        assertThat(verifier.waiting()).isZero();
+        assertThat(verifier.inFlight()).isZero();
+    }
+
+    @Test
     void releasesPermitWhenDelegateThrows() {
         PasswordVerifier broken = (raw, hash) -> { throw new IllegalArgumentException("bad hash"); };
         var verifier = new BulkheadPasswordVerifier(broken, 1, 0, 1);
@@ -142,6 +214,7 @@ class BulkheadPasswordVerifierTest {
         assertThat(BulkheadPasswordVerifier.resolveConcurrency(0)).isEqualTo(Runtime.getRuntime().availableProcessors());
         assertThat(BulkheadPasswordVerifier.resolveConcurrency(6)).isEqualTo(6);
         assertThatThrownBy(() -> new BulkheadPasswordVerifier((r, h) -> true, 0, 0, 1)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new BulkheadPasswordVerifier((r, h) -> true, 1, 0, -1, 1)).isInstanceOf(IllegalArgumentException.class);
     }
 
     /** Giữ lượt bcrypt cho tới khi test cho phép chạy tiếp. */

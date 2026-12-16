@@ -1,7 +1,6 @@
 package vn.edu.vnu.registration.domain.enrollment;
 
 import vn.edu.vnu.registration.domain.Outcome;
-import vn.edu.vnu.registration.domain.enrollment.model.Section;
 import vn.edu.vnu.registration.domain.enrollment.model.SectionInput;
 import vn.edu.vnu.registration.domain.enrollment.model.SectionQuery;
 import vn.edu.vnu.registration.domain.port.SectionRepository;

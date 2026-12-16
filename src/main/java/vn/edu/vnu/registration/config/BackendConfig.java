@@ -94,11 +94,12 @@ public class BackendConfig {
             BCryptPasswordEncoder encoder,
             @Value("${app.login.bcrypt-concurrency:0}") int concurrency,
             @Value("${app.login.bcrypt-max-wait-ms:0}") long maxWaitMillis,
+            @Value("${app.login.bcrypt-max-queue:64}") int maxQueue,
             @Value("${app.login.retry-after-seconds:1}") int retryAfterSeconds
     ) {
         int permits = BulkheadPasswordVerifier.resolveConcurrency(concurrency);
-        LOG.info("loginBulkhead bcryptCost={} maxConcurrent={} maxWaitMs={} retryAfterS={}", BCRYPT_COST, permits, maxWaitMillis, retryAfterSeconds);
-        return new BulkheadPasswordVerifier(encoder::matches, permits, maxWaitMillis, retryAfterSeconds);
+        LOG.info("loginBulkhead bcryptCost={} maxConcurrent={} maxWaitMs={} maxQueue={} retryAfterS={}", BCRYPT_COST, permits, maxWaitMillis, maxQueue, retryAfterSeconds);
+        return new BulkheadPasswordVerifier(encoder::matches, permits, maxWaitMillis, maxQueue, retryAfterSeconds);
     }
 
     @Bean

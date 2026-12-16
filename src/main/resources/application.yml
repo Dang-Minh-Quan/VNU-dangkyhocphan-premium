@@ -50,6 +50,8 @@ app:
     bcrypt-concurrency: ${LOGIN_BCRYPT_CONCURRENCY:0}
     # Thời gian chờ tối đa để có lượt bcrypt; 0 = từ chối ngay (503 LOGIN_BUSY).
     bcrypt-max-wait-ms: ${LOGIN_BCRYPT_MAX_WAIT_MS:0}
+    # Số request được chờ cùng lúc (mỗi request chờ giữ một luồng Tomcat); đầy thì từ chối ngay.
+    bcrypt-max-queue: ${LOGIN_BCRYPT_MAX_QUEUE:64}
     retry-after-seconds: ${LOGIN_RETRY_AFTER_SECONDS:1}
 logging:
   level:
