@@ -1,0 +1,14 @@
+*   [33mfcc2ae2[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mphase2/architecture-loadtest[m[33m)[m Merge remote-tracking branch 'origin/htung' into phase2/architecture-loadtest
+[31m|[m[32m\[m  
+[31m|[m * [33m41ec4cf[m[33m ([m[1;31morigin/htung[m[33m)[m feat: thêm hàng chờ đăng nhập, cải thiện k6
+[31m|[m * [33m76d87da[m Thêm bulkhead đăng nhập, cache đọc, bộ đo 10k và tài liệu
+* [32m|[m   [33m6addd54[m Merge remote-tracking branch 'origin/dang' into phase2/architecture-loadtest
+[33m|[m[34m\[m [32m\[m  
+[33m|[m * [32m|[m [33ma791caf[m[33m ([m[1;31morigin/dang[m[33m)[m perf(database): optimize idempotency SQL and configure connection pool - Use UPDATE RETURNING to reduce database round trips - Expose DB_POOL_SIZE through Docker Compose - Add concurrent enrollment benchmark - Add PostgreSQL metrics and index experiments - Add Phase 2 database benchmark report
+[33m|[m [32m|[m[32m/[m  
+* [32m|[m [33m8ea0ddb[m[33m ([m[1;31morigin/phase2/architecture-loadtest[m[33m)[m docs(phase2): complete baseline evaluation
+* [32m|[m [33m17a2000[m[33m ([m[1;32mbackup-before-merge[m[33m)[m test: standardize k6 scenarios for phase 2
+[32m|[m[32m/[m  
+* [33m11bbb13[m[33m ([m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m, [m[1;32mmain[m[33m)[m Chào mừng tới pha 2
+* [33m08bc9b2[m docs: chuẩn hóa mô tả cấu trúc mã nguồn sau khi bỏ PostgresRepository
+* [33me184733[m chore(seed): mở rộng dữ liệu mẫu lên 20 học phần, 36 lớp
