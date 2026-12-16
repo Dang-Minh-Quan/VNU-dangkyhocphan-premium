@@ -10,7 +10,7 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
     ports:
       # Mặc định chỉ bind localhost. Đặt DB_BIND_ADDR thành IP Tailscale khi API chạy.
-      - "${DB_BIND_ADDR:-127.0.0.1}:${DB_PORT:-5432}:5432"
+      - "${DB_BIND_ADDR:-127.0.0.1}:${DB_PORT:-5433}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       # Chỉ chạy khi volume còn trống. Đổi script thì xóa volume: docker compose down -v
@@ -31,6 +31,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
       SPRING_DATASOURCE_USERNAME: ${DB_USER:?DB_USER is required}
       SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-20}
       SERVER_ADDRESS: 0.0.0.0
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
       HEALTH_ALLOWED_IPS: ${HEALTH_ALLOWED_IPS:-127.0.0.1}

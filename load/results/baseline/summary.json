@@ -1,0 +1,551 @@
+{
+  "commit": "8ae5d7ea4e0adc9c9bbb4c0a87f64b7b548d9495",
+  "baseline_complete": true,
+  "missing_runs": [],
+  "failed_runs": [],
+  "levels": [
+    100,
+    300,
+    500,
+    1000,
+    2000,
+    5000,
+    7500,
+    10000
+  ],
+  "repeats": 3,
+  "stages": [
+    "30s",
+    "60s",
+    "30s"
+  ],
+  "d6_thresholds_proposed": {
+    "p95_ms": 3000,
+    "p99_ms": 5000,
+    "tech_err": 0.01,
+    "min_rps": 140
+  },
+  "stats_by_level": {
+    "100": {
+      "Throughput": {
+        "mean": 148.26666666666668,
+        "median": 148.3,
+        "min": 148.1,
+        "max": 148.4,
+        "std": 0.1527525231652015,
+        "n": 3
+      },
+      "Throughput_steady": {
+        "mean": 197.7,
+        "median": 197.7,
+        "min": 197.6,
+        "max": 197.8,
+        "std": 0.10000000000000853,
+        "n": 3
+      },
+      "p50": {
+        "mean": 5.533333333333333,
+        "median": 5.6,
+        "min": 5.3,
+        "max": 5.7,
+        "std": 0.20816659994661338,
+        "n": 3
+      },
+      "p95": {
+        "mean": 11.0,
+        "median": 11.0,
+        "min": 9.9,
+        "max": 12.1,
+        "std": 1.0999999999999996,
+        "n": 3
+      },
+      "p99": {
+        "mean": 17.333333333333332,
+        "median": 18.8,
+        "min": 14.0,
+        "max": 19.2,
+        "std": 2.893671255228094,
+        "n": 3
+      },
+      "Max": {
+        "mean": 116.66666666666667,
+        "median": 110.3,
+        "min": 107.4,
+        "max": 132.3,
+        "std": 13.616289264455771,
+        "n": 3
+      },
+      "Technical_Error_Rate_pct": {
+        "mean": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0,
+        "std": 0.0,
+        "n": 3
+      },
+      "repeats": 3,
+      "d6_pass_runs": 3
+    },
+    "300": {
+      "Throughput": {
+        "mean": 443.7,
+        "median": 443.9,
+        "min": 443.2,
+        "max": 444.0,
+        "std": 0.43588989435406866,
+        "n": 3
+      },
+      "Throughput_steady": {
+        "mean": 591.7,
+        "median": 591.7,
+        "min": 591.0,
+        "max": 592.4,
+        "std": 0.6999999999999886,
+        "n": 3
+      },
+      "p50": {
+        "mean": 5.666666666666667,
+        "median": 5.7,
+        "min": 5.6,
+        "max": 5.7,
+        "std": 0.05773502691896289,
+        "n": 3
+      },
+      "p95": {
+        "mean": 15.9,
+        "median": 15.8,
+        "min": 14.6,
+        "max": 17.3,
+        "std": 1.3527749258468689,
+        "n": 3
+      },
+      "p99": {
+        "mean": 34.8,
+        "median": 34.5,
+        "min": 32.4,
+        "max": 37.5,
+        "std": 2.56320112359526,
+        "n": 3
+      },
+      "Max": {
+        "mean": 253.83333333333334,
+        "median": 262.2,
+        "min": 198.5,
+        "max": 300.8,
+        "std": 51.6606555643009,
+        "n": 3
+      },
+      "Technical_Error_Rate_pct": {
+        "mean": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0,
+        "std": 0.0,
+        "n": 3
+      },
+      "repeats": 3,
+      "d6_pass_runs": 3
+    },
+    "500": {
+      "Throughput": {
+        "mean": 709.4666666666667,
+        "median": 711.0,
+        "min": 700.2,
+        "max": 717.2,
+        "std": 8.603100216394859,
+        "n": 3
+      },
+      "Throughput_steady": {
+        "mean": 955.0,
+        "median": 962.3,
+        "min": 936.0,
+        "max": 966.7,
+        "std": 16.60090358986523,
+        "n": 3
+      },
+      "p50": {
+        "mean": 10.6,
+        "median": 9.6,
+        "min": 9.0,
+        "max": 13.2,
+        "std": 2.2715633383201093,
+        "n": 3
+      },
+      "p95": {
+        "mean": 101.3,
+        "median": 98.2,
+        "min": 77.6,
+        "max": 128.1,
+        "std": 25.392321674080925,
+        "n": 3
+      },
+      "p99": {
+        "mean": 377.83333333333337,
+        "median": 393.1,
+        "min": 341.1,
+        "max": 399.3,
+        "std": 31.962686578780154,
+        "n": 3
+      },
+      "Max": {
+        "mean": 2074.4,
+        "median": 1903.2,
+        "min": 1622.2,
+        "max": 2697.8,
+        "std": 557.8628146775873,
+        "n": 3
+      },
+      "Technical_Error_Rate_pct": {
+        "mean": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0,
+        "std": 0.0,
+        "n": 3
+      },
+      "repeats": 3,
+      "d6_pass_runs": 3
+    },
+    "1000": {
+      "Throughput": {
+        "mean": 786.4333333333334,
+        "median": 784.2,
+        "min": 771.5,
+        "max": 803.6,
+        "std": 16.166116829137838,
+        "n": 3
+      },
+      "Throughput_steady": {
+        "mean": 1073.8999999999999,
+        "median": 1070.1,
+        "min": 1042.6,
+        "max": 1109.0,
+        "std": 33.36270372736603,
+        "n": 3
+      },
+      "p50": {
+        "mean": 248.5,
+        "median": 245.4,
+        "min": 233.2,
+        "max": 266.9,
+        "std": 17.06253205125194,
+        "n": 3
+      },
+      "p95": {
+        "mean": 1150.1,
+        "median": 1141.8,
+        "min": 1011.5,
+        "max": 1297.0,
+        "std": 142.93085741014778,
+        "n": 3
+      },
+      "p99": {
+        "mean": 5084.1,
+        "median": 5148.8,
+        "min": 4924.0,
+        "max": 5179.5,
+        "std": 139.49777776007764,
+        "n": 3
+      },
+      "Max": {
+        "mean": 13854.833333333334,
+        "median": 13544.7,
+        "min": 13302.2,
+        "max": 14717.6,
+        "std": 756.9519821846911,
+        "n": 3
+      },
+      "Technical_Error_Rate_pct": {
+        "mean": 0.0036666666666666666,
+        "median": 0.003,
+        "min": 0.002,
+        "max": 0.006,
+        "std": 0.0020816659994661326,
+        "n": 3
+      },
+      "repeats": 3,
+      "d6_pass_runs": 1
+    },
+    "2000": {
+      "Throughput": {
+        "mean": 506.8,
+        "median": 520.6,
+        "min": 478.9,
+        "max": 520.9,
+        "std": 24.16257436615562,
+        "n": 3
+      },
+      "Throughput_steady": {
+        "mean": 531.6333333333333,
+        "median": 529.5,
+        "min": 522.6,
+        "max": 542.8,
+        "std": 10.267586538877216,
+        "n": 3
+      },
+      "p50": {
+        "mean": 1153.8333333333333,
+        "median": 1144.0,
+        "min": 1108.2,
+        "max": 1209.3,
+        "std": 51.262299337167164,
+        "n": 3
+      },
+      "p95": {
+        "mean": 14447.766666666666,
+        "median": 15184.3,
+        "min": 10866.7,
+        "max": 17292.3,
+        "std": 3275.5068086226484,
+        "n": 3
+      },
+      "p99": {
+        "mean": 27271.13333333333,
+        "median": 29434.8,
+        "min": 21541.8,
+        "max": 30836.8,
+        "std": 5011.02248381838,
+        "n": 3
+      },
+      "Max": {
+        "mean": 32918.86666666667,
+        "median": 36262.0,
+        "min": 24842.2,
+        "max": 37652.4,
+        "std": 7029.061912754314,
+        "n": 3
+      },
+      "Technical_Error_Rate_pct": {
+        "mean": 0.0026666666666666666,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.008,
+        "std": 0.004618802153517006,
+        "n": 3
+      },
+      "repeats": 3,
+      "d6_pass_runs": 0
+    },
+    "5000": {
+      "Throughput": {
+        "mean": 54.86666666666667,
+        "median": 54.4,
+        "min": 53.4,
+        "max": 56.8,
+        "std": 1.74737898961082,
+        "n": 3
+      },
+      "Throughput_steady": {
+        "mean": 69.4,
+        "median": 66.2,
+        "min": 62.9,
+        "max": 79.1,
+        "std": 8.560957890329794,
+        "n": 3
+      },
+      "p50": {
+        "mean": 59475.933333333334,
+        "median": 59709.8,
+        "min": 58949.5,
+        "max": 59768.5,
+        "std": 456.84840301059825,
+        "n": 3
+      },
+      "p95": {
+        "mean": 61983.433333333334,
+        "median": 60654.8,
+        "min": 60309.8,
+        "max": 64985.7,
+        "std": 2605.75518868011,
+        "n": 3
+      },
+      "p99": {
+        "mean": 63460.299999999996,
+        "median": 61661.2,
+        "min": 60667.3,
+        "max": 68052.4,
+        "std": 4007.80440016725,
+        "n": 3
+      },
+      "Max": {
+        "mean": 68286.9,
+        "median": 66885.4,
+        "min": 61500.0,
+        "max": 76475.3,
+        "std": 7585.38424933108,
+        "n": 3
+      },
+      "Technical_Error_Rate_pct": {
+        "mean": 53.30833333333333,
+        "median": 52.491,
+        "min": 46.082,
+        "max": 61.352,
+        "std": 7.6677408885103375,
+        "n": 3
+      },
+      "repeats": 3,
+      "d6_pass_runs": 0
+    },
+    "7500": {
+      "Throughput": {
+        "mean": 67.7,
+        "median": 68.9,
+        "min": 65.2,
+        "max": 69.0,
+        "std": 2.1656407827707715,
+        "n": 3
+      },
+      "Throughput_steady": {
+        "mean": 83.76666666666667,
+        "median": 85.5,
+        "min": 76.1,
+        "max": 89.7,
+        "std": 6.9637154833704535,
+        "n": 3
+      },
+      "p50": {
+        "mean": 59828.7,
+        "median": 59804.9,
+        "min": 59792.5,
+        "max": 59888.7,
+        "std": 52.330106057601206,
+        "n": 3
+      },
+      "p95": {
+        "mean": 61111.0,
+        "median": 61143.9,
+        "min": 60782.5,
+        "max": 61406.6,
+        "std": 313.3480652565125,
+        "n": 3
+      },
+      "p99": {
+        "mean": 62121.96666666667,
+        "median": 61912.0,
+        "min": 61347.5,
+        "max": 63106.4,
+        "std": 898.0516707480338,
+        "n": 3
+      },
+      "Max": {
+        "mean": 67948.73333333334,
+        "median": 67655.3,
+        "min": 63710.6,
+        "max": 72480.3,
+        "std": 4392.207515968861,
+        "n": 3
+      },
+      "Technical_Error_Rate_pct": {
+        "mean": 53.929,
+        "median": 50.457,
+        "min": 43.844,
+        "max": 67.486,
+        "std": 12.197423047512947,
+        "n": 3
+      },
+      "repeats": 3,
+      "d6_pass_runs": 0
+    },
+    "10000": {
+      "Throughput": {
+        "mean": 63.03333333333334,
+        "median": 57.2,
+        "min": 50.2,
+        "max": 81.7,
+        "std": 16.54035469188413,
+        "n": 3
+      },
+      "Throughput_steady": {
+        "mean": 80.16666666666667,
+        "median": 70.9,
+        "min": 52.1,
+        "max": 117.5,
+        "std": 33.67036283340786,
+        "n": 3
+      },
+      "p50": {
+        "mean": 59731.73333333333,
+        "median": 59763.6,
+        "min": 59551.4,
+        "max": 59880.2,
+        "std": 166.70024994982037,
+        "n": 3
+      },
+      "p95": {
+        "mean": 69262.63333333333,
+        "median": 61475.7,
+        "min": 61215.4,
+        "max": 85096.8,
+        "std": 13713.40820304469,
+        "n": 3
+      },
+      "p99": {
+        "mean": 79237.66666666667,
+        "median": 62204.4,
+        "min": 61975.0,
+        "max": 113533.6,
+        "std": 29701.37098676311,
+        "n": 3
+      },
+      "Max": {
+        "mean": 82711.06666666667,
+        "median": 64477.2,
+        "min": 63900.7,
+        "max": 119755.3,
+        "std": 32082.542067350798,
+        "n": 3
+      },
+      "Technical_Error_Rate_pct": {
+        "mean": 49.736333333333334,
+        "median": 56.894,
+        "min": 31.949,
+        "max": 60.366,
+        "std": 15.501793971451605,
+        "n": 3
+      },
+      "repeats": 3,
+      "d6_pass_runs": 0
+    }
+  },
+  "environment": {
+    "os_pretty": "Ubuntu 24.04.5 LTS",
+    "os_version_id": "24.04",
+    "kernel": "6.18.55+",
+    "cpu_count": 4,
+    "ram_gib": 31.3,
+    "java": "openjdk version \"21.0.13.1\" 2026-11-17",
+    "postgres_server": "psql (PostgreSQL) 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)",
+    "k6": "k6 v0.54.0 (commit/baba871c8a, go1.23.1, linux/amd64)",
+    "jvm_flags": "-Xmx2g",
+    "base_url": "http://127.0.0.1:8080/api/v1",
+    "commit": "8ae5d7ea4e0adc9c9bbb4c0a87f64b7b548d9495",
+    "collected_utc": "2026-12-16T03:16:31Z",
+    "postgres_server_version": "16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)",
+    "warnings_vs_target": [
+      "Java = openjdk version \"21.0.13.1\" 2026-11-17, mục tiêu OpenJDK 21.0.12",
+      "PostgreSQL = 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1), mục tiêu 16.15"
+    ]
+  },
+  "metrics_notes": {
+    "measured": [
+      "k6: total requests, throughput, p50/p95/p99/max, technical error rate, theo API",
+      "steady-state throughput và percentile (từ raw CSV, cửa sổ sau ramp-up)",
+      "CPU/RAM toàn máy, CPU/RSS process Java, số kết nối PostgreSQL của role dkhp_api (mỗi 1s; PG mỗi 5s)",
+      "7 database invariants sau từng lượt"
+    ],
+    "not_measured": [
+      "CPU/RAM riêng của process PostgreSQL",
+      "heap/GC của JVM",
+      "lock wait / query plan của PostgreSQL",
+      "Idempotency Test và Read/Login/Registration Stress riêng (ngoài phạm vi Chặng 4 notebook này)"
+    ],
+    "cpu_note": "java_cpu_pct của psutil có thể vượt 100% vì cộng nhiều nhân (tối đa 400% trên 4 vCPU)."
+  },
+  "code_observations": [
+    "MemoryRateLimiter giới hạn 20.000 khóa cùng lúc (login:<code>, account:<id>, ip:<ip>); ở 10.000 VU cần ~20.001 khóa nên một số request có thể nhận 429. 429 được tính là lỗi kỹ thuật.",
+    "Rate limit mặc định (600/IP/phút, 120/tài khoản, 10 login/phút) được nâng bằng biến môi trường RATE_LIMIT_* vì toàn bộ tải đến từ 127.0.0.1; không sửa mã nguồn.",
+    "pom.xml nhắm Java 17; benchmark chạy trên JDK 21 theo cấu hình đã chốt.",
+    "k6, backend và PostgreSQL dùng chung 4 vCPU nên số đo bao gồm cạnh tranh CPU của chính load generator."
+  ],
+  "d6_overall_note": "D6 chỉ PASS khi lượt 10.000 VU đạt đồng thời mọi tiêu chí; baseline Pha 1 không bắt buộc đạt."
+}
