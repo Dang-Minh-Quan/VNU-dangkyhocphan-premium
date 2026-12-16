@@ -4,10 +4,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
-import vn.edu.vnu.registration.auth.BulkheadPasswordVerifier;
-import vn.edu.vnu.registration.config.BackendConfig;
-import vn.edu.vnu.registration.data.metrics.QueryTimer;
-import vn.edu.vnu.registration.domain.exception.BusinessException;
+import vn.edu.vnu.registration.auth.api.ApiSecurityFilter;
+import vn.edu.vnu.registration.auth.config.AuthConfig;
+import vn.edu.vnu.registration.auth.security.BulkheadPasswordVerifier;
+import vn.edu.vnu.registration.shared.common.MemoryRateLimiter;
+import vn.edu.vnu.registration.shared.common.QueryTimer;
+import vn.edu.vnu.registration.shared.exception.ApiExceptionHandler;
+import vn.edu.vnu.registration.shared.exception.BusinessException;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -45,7 +48,7 @@ class LoginBusyResponseTest {
     @Test
     void filterErrorPathAddsRetryAfterFor503() throws Exception {
         var clock = Clock.fixed(Instant.parse("2026-10-25T00:00:00Z"), ZoneOffset.UTC);
-        var filter = new ApiSecurityFilter(BackendConfig.missingTokenGateway(), new MemoryRateLimiter(clock, 100, 100, 100), json, "127.0.0.1", mock(QueryTimer.class));
+        var filter = new ApiSecurityFilter(AuthConfig.missingTokenGateway(), new MemoryRateLimiter(clock, 100, 100, 100), json, "127.0.0.1", mock(QueryTimer.class));
         var req = new MockHttpServletRequest("POST", "/api/v1/auth/login");
         req.setRemoteAddr("127.0.0.1");
         var res = new MockHttpServletResponse();

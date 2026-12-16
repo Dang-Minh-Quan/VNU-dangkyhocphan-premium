@@ -1,8 +1,17 @@
 package vn.edu.vnu.registration.domain;
 
 import org.junit.jupiter.api.Test;
-import vn.edu.vnu.registration.api.MemoryRateLimiter;
-import vn.edu.vnu.registration.config.BackendConfig;
+import vn.edu.vnu.registration.auth.config.AuthConfig;
+import vn.edu.vnu.registration.auth.domain.model.Identity;
+import vn.edu.vnu.registration.auth.domain.model.Role;
+import vn.edu.vnu.registration.catalog.domain.model.Section;
+import vn.edu.vnu.registration.registration.domain.EnrollmentUtil;
+import vn.edu.vnu.registration.registration.domain.model.PeriodStatus;
+import vn.edu.vnu.registration.registration.domain.model.RegistrationPeriod;
+import vn.edu.vnu.registration.shared.common.GeneralUtil;
+import vn.edu.vnu.registration.shared.common.MemoryRateLimiter;
+import vn.edu.vnu.registration.shared.exception.BusinessException;
+
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -10,20 +19,13 @@ import java.time.ZoneOffset;
 import java.util.List;
 import static org.assertj.core.api.Assertions.*;
 
-import vn.edu.vnu.registration.domain.auth.model.Identity;
-import vn.edu.vnu.registration.domain.auth.model.PeriodStatus;
-import vn.edu.vnu.registration.domain.auth.model.RegistrationPeriod;
-import vn.edu.vnu.registration.domain.auth.model.Role;
-import vn.edu.vnu.registration.domain.exception.BusinessException;
-import vn.edu.vnu.registration.domain.enrollment.model.*;
-
 class CoreRulesTest {
     @Test void openIntervalIncludesStartButExcludesEnd() {
         var start = Instant.parse("2026-10-25T00:00:00Z");
         var end = start.plusSeconds(60);
-        assertThat(RegistrationService.within(start, start, end)).isTrue();
-        assertThat(RegistrationService.within(start.minusNanos(1), start, end)).isFalse();
-        assertThat(RegistrationService.within(end, start, end)).isFalse();
+        assertThat(GeneralUtil.within(start, start, end)).isTrue();
+        assertThat(GeneralUtil.within(start.minusNanos(1), start, end)).isFalse();
+        assertThat(GeneralUtil.within(end, start, end)).isFalse();
     }
 
     @Test void sessionSupportsMultipleDaysAndDoesNotCheckPrerequisites() {
@@ -42,8 +44,8 @@ class CoreRulesTest {
                 "Chưa xác minh tiên quyết"
         );
         var wednesday = new Section(2, "C2", "2026-1", "GV", 10, 0, 1024, "B", 3, "");
-        assertThatCode(() -> RegistrationService.checkEnrollment(period, List.of(mondayAndWednesday), List.of())).doesNotThrowAnyException();
-        assertThatThrownBy(() -> RegistrationService.checkEnrollment(period, List.of(mondayAndWednesday, wednesday), List.of()))
+        assertThatCode(() -> EnrollmentUtil.checkEnrollment(period, List.of(mondayAndWednesday), List.of())).doesNotThrowAnyException();
+        assertThatThrownBy(() -> EnrollmentUtil.checkEnrollment(period, List.of(mondayAndWednesday, wednesday), List.of()))
             .isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.body().code()).isEqualTo("SESSION_CONFLICT"));
     }
 
@@ -87,7 +89,7 @@ class CoreRulesTest {
     }
 
     @Test void missingJwtNeverAcceptsBearerOrIssuesToken() {
-        var gateway = BackendConfig.missingTokenGateway();
+        var gateway = AuthConfig.missingTokenGateway();
         assertThatThrownBy(() -> gateway.verify("anything")).isInstanceOfSatisfying(BusinessException.class, e -> {
             assertThat(e.status()).isEqualTo(503); assertThat(e.body().code()).isEqualTo("AUTH_NOT_CONFIGURED");
         });

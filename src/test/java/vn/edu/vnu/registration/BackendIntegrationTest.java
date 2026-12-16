@@ -19,13 +19,24 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import vn.edu.vnu.registration.domain.auth.AuthService;
-import vn.edu.vnu.registration.domain.auth.RegistrationPeriodService;
-import vn.edu.vnu.registration.domain.enrollment.EnrollmentService;
-import vn.edu.vnu.registration.domain.enrollment.SectionService;
-import vn.edu.vnu.registration.domain.idempotency.IdempotencyService;
-import vn.edu.vnu.registration.domain.port.*;
-import vn.edu.vnu.registration.domain.RegistrationService;
+import vn.edu.vnu.registration.auth.domain.AuthService;
+import vn.edu.vnu.registration.auth.domain.model.Identity;
+import vn.edu.vnu.registration.auth.domain.model.RegistrationWindow;
+import vn.edu.vnu.registration.auth.domain.model.Role;
+import vn.edu.vnu.registration.auth.domain.model.Token;
+import vn.edu.vnu.registration.auth.domain.port.AccountRepository;
+import vn.edu.vnu.registration.auth.domain.port.TokenGateway;
+import vn.edu.vnu.registration.catalog.domain.SectionService;
+import vn.edu.vnu.registration.catalog.domain.port.SectionRepository;
+import vn.edu.vnu.registration.registration.domain.EnrollmentService;
+import vn.edu.vnu.registration.registration.domain.IdempotencyService;
+import vn.edu.vnu.registration.registration.domain.RegistrationPeriodService;
+import vn.edu.vnu.registration.registration.domain.model.PeriodStatus;
+import vn.edu.vnu.registration.registration.domain.model.RegistrationPeriod;
+import vn.edu.vnu.registration.registration.domain.port.EnrollmentRepository;
+import vn.edu.vnu.registration.registration.domain.port.IdempotencyRepository;
+import vn.edu.vnu.registration.registration.domain.port.RegistrationPeriodRepository;
+import vn.edu.vnu.registration.shared.common.TransactionRunner;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -35,15 +46,9 @@ import java.util.*;
 import java.util.concurrent.*;
 import static org.assertj.core.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import vn.edu.vnu.registration.domain.auth.model.Identity;
-import vn.edu.vnu.registration.domain.auth.model.PeriodStatus;
-import vn.edu.vnu.registration.domain.auth.model.RegistrationPeriod;
-import vn.edu.vnu.registration.domain.auth.model.Role;
-import vn.edu.vnu.registration.domain.auth.model.Token;
-import static vn.edu.vnu.registration.domain.exception.BusinessException.error;
-import vn.edu.vnu.registration.domain.port.TokenGateway;
+import static vn.edu.vnu.registration.shared.exception.BusinessException.error;
 
-@SpringBootTest(properties = {"app.read-cache.ttl=30s", "app.rate-limit.ip=10000", "app.rate-limit.account=10000", "app.rate-limit.login=10000", "debug=false", "logging.level.root=WARN", "logging.level.org.springframework=WARN", "logging.level.vn.edu.vnu.registration.api.ApiSecurityFilter=WARN"})
+@SpringBootTest(properties = {"app.read-cache.ttl=30s", "app.rate-limit.ip=10000", "app.rate-limit.account=10000", "app.rate-limit.login=10000", "debug=false", "logging.level.root=WARN", "logging.level.org.springframework=WARN", "logging.level.vn.edu.vnu.registration.auth.api.ApiSecurityFilter=WARN"})
 @AutoConfigureMockMvc
 class BackendIntegrationTest {
     private static final Instant NOW = Instant.parse("2026-10-25T03:00:00Z");
@@ -53,14 +58,14 @@ class BackendIntegrationTest {
     private static final JdbcTemplate OWNER = new JdbcTemplate(PG.getPostgresDatabase());
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
-    @Autowired RegistrationService service;
+    @Autowired EnrollmentService service;
     @Autowired AccountRepository accounts;
     @Autowired RegistrationPeriodRepository periods;
     @Autowired SectionRepository sections;
     @Autowired EnrollmentRepository enrollments;
     @Autowired IdempotencyRepository idempotency;
     @Autowired TransactionRunner tx;
-    @Autowired vn.edu.vnu.registration.api.ApiReadCache readCache;
+    @Autowired vn.edu.vnu.registration.shared.common.ApiReadCache readCache;
 
     static EmbeddedPostgres postgres() {
         try {
@@ -283,9 +288,17 @@ class BackendIntegrationTest {
         var first = enroll(1, "durable", 1); status(first, 201);
         var tokens = new AuthTestConfig().testTokens();
         var clock = Clock.fixed(NOW, ZoneOffset.UTC);
-        var restarted = new RegistrationService(new AuthService(accounts, periods, tokens, (raw, hash) -> false, HASH, clock),
-                new EnrollmentService(enrollments, sections, periods, accounts, tx, new IdempotencyService(idempotency, tx), clock),
-                new SectionService(sections, tx), new RegistrationPeriodService(periods, tx, clock), clock);
+        var periodService = new RegistrationPeriodService(periods, tx, clock);
+        var authService = new AuthService(
+                accounts,
+                () -> periodService.currentPeriod().map(p -> new RegistrationWindow(p.loginOpensAt(), p.opensAt(), p.closesAt(), p.creditLimit())),
+                tokens,
+                (raw, hash) -> false,
+                HASH,
+                clock
+        );
+        var sectionService = new SectionService(sections, tx);
+        var restarted = new EnrollmentService(enrollments, sectionService, periods, authService, tx, new IdempotencyService(idempotency, tx), clock);
         var replay = restarted.enroll(1, "durable", List.of(1L));
         assertThat(replay.replayed()).isTrue(); assertThat(json.<JsonNode>valueToTree(replay.body())).isEqualTo(body(first));
         OWNER.execute("UPDATE idempotency_record SET expires_at=clock_timestamp()-interval '1 second' WHERE idempotency_key='durable'");

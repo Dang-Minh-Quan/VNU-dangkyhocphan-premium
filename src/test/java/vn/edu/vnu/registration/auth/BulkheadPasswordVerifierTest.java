@@ -2,8 +2,9 @@ package vn.edu.vnu.registration.auth;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import vn.edu.vnu.registration.domain.exception.BusinessException;
-import vn.edu.vnu.registration.domain.port.PasswordVerifier;
+import vn.edu.vnu.registration.auth.domain.port.PasswordVerifier;
+import vn.edu.vnu.registration.auth.security.BulkheadPasswordVerifier;
+import vn.edu.vnu.registration.shared.exception.BusinessException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.Map;
 import java.util.concurrent.*;
