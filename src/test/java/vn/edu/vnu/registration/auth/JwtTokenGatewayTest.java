@@ -13,9 +13,10 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Date;
 
-import vn.edu.vnu.registration.domain.auth.model.Identity;
-import vn.edu.vnu.registration.domain.auth.model.Role;
-import vn.edu.vnu.registration.domain.exception.BusinessException;
+import vn.edu.vnu.registration.auth.domain.model.Identity;
+import vn.edu.vnu.registration.auth.domain.model.Role;
+import vn.edu.vnu.registration.auth.security.JwtTokenGateway;
+import vn.edu.vnu.registration.shared.exception.BusinessException;
 import static org.assertj.core.api.Assertions.*;
 
 class JwtTokenGatewayTest {

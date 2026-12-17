@@ -1,0 +1,3 @@
+8ae5d7ea4e0adc9c9bbb4c0a87f64b7b548d9495
+feat(db): tích hợp schema v1
+repo=https://github.com/KidouNguyen25/VNU-dangkyhocphan-premium.git

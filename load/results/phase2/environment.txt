@@ -1,0 +1,14 @@
+os_pretty: Ubuntu 24.04.5 LTS
+os_version_id: 24.04
+kernel: 6.18.55+
+cpu_count: 4
+ram_gib: 31.3
+java: openjdk version "21.0.13.1" 2026-11-17
+postgres_server: psql (PostgreSQL) 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)
+k6: k6 v0.54.0 (commit/baba871c8a, go1.23.1, linux/amd64)
+jvm_flags: -Xmx2g
+base_url: http://127.0.0.1:8080/api/v1
+commit: dd3df190ebab3d21d3e228a5c6ff6aeacfe5ec84
+collected_utc: 2026-12-16T10:46:52Z
+postgres_server_version: 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)
+warnings_vs_target: ['Java = openjdk version "21.0.13.1" 2026-11-17, mục tiêu OpenJDK 21.0.12', 'PostgreSQL = 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1), mục tiêu 16.15']
