@@ -238,31 +238,25 @@ sequenceDiagram
 Điểm quan trọng của luồng này là việc xóa enrollment và giảm `enrolled_count` phải được thực hiện nhất quán. Nếu một bước xảy ra lỗi, transaction cần rollback để tránh dữ liệu bị thay đổi một phần.
 
 ### 3.3. Những vấn đề ghi nhận từ kiến trúc hiện tại
+Sau khi xem xét các luồng xử lý và cách hệ thống truy cập tài nguyên, có thể xác định một số vấn đề cần cải thiện về hiệu năng và khả năng bảo trì.
 
-Sau khi xem xét các luồng xử lý và cách hệ thống truy cập dữ liệu, có thể xác định một số điểm cần tiếp tục kiểm tra khi chuyển sang giai đoạn thử tải.
+#### Thứ nhất, mã nguồn chưa được tổ chức rõ ràng theo module nghiệp vụ.
 
-**Thứ nhất, cơ chế ETag chưa giảm được số lần truy vấn database.**
+Các thành phần xử lý có thể còn phụ thuộc lẫn nhau, gây khó khăn cho việc bảo trì, mở rộng và kiểm thử từng chức năng.
 
-Request vẫn phải đi qua service và truy vấn dữ liệu trước khi kiểm tra ETag. Khi có nhiều người dùng liên tục tra cứu lớp học phần, PostgreSQL vẫn phải xử lý các truy vấn tương ứng.
+#### Thứ hai, xử lý đăng nhập có thể gây áp lực lớn lên CPU.
 
-**Thứ hai, rate limiter hiện tại chưa phù hợp với mô hình nhiều backend instance.**
+Thuật toán BCrypt tiêu tốn tài nguyên khi xác thực mật khẩu. Nếu có nhiều request đăng nhập đồng thời, hệ thống có nguy cơ quá tải.
 
-`MemoryRateLimiter` lưu trạng thái trong bộ nhớ của từng process. Nếu hệ thống được triển khai thành nhiều instance, mỗi instance sẽ có bộ đếm riêng. Vì vậy, giới hạn request có thể không còn được áp dụng thống nhất trên toàn hệ thống.
+#### Thứ ba, các API đọc có thể phát sinh truy vấn lặp tới database.
 
-**Thứ ba, khả năng mở rộng theo chiều ngang chưa được kiểm chứng.**
+Những dữ liệu ít thay đổi nhưng được nhiều người dùng truy cập liên tục có thể khiến PostgreSQL phải xử lý nhiều truy vấn tương tự.
 
-Cấu hình local hiện tại mới xác nhận được việc chạy backend và database. Chưa có kết quả benchmark đủ cơ sở để kết luận việc tăng số lượng backend instance sẽ cải thiện throughput đến mức nào.
+#### Thứ tư, việc quản lý kết nối database cần được tối ưu.
 
-**Thứ tư, một số truy vấn có thể trở nên tốn kém khi dữ liệu tăng.**
+Khi số lượng request tăng, việc sử dụng và phân phối kết nối không hợp lý có thể làm tăng thời gian chờ và ảnh hưởng đến khả năng xử lý của hệ thống.
 
-Đáng chú ý là truy vấn tìm kiếm từ khóa sử dụng `ILIKE` với wildcard. Cần kiểm tra query plan và số liệu thực tế trước khi quyết định bổ sung index hoặc thay đổi cách tìm kiếm.
-
-**Cuối cùng, các thao tác đăng ký và hủy có sử dụng locking.**
-
-Đây là cơ chế cần thiết để bảo vệ tính đúng đắn dữ liệu, nhưng khi nhiều request cùng thao tác trên một lớp học phần, có thể xuất hiện tình trạng chờ khóa. Mức độ ảnh hưởng cần được xác định bằng benchmark và các chỉ số từ PostgreSQL.
-
-Những nhận xét trên mới là các vấn đề cần kiểm chứng. Chưa thể khẳng định tất cả đều là bottleneck thực tế khi chưa có kết quả thử tải chuẩn hóa.
-
+Những vấn đề trên là cơ sở để nhóm đề xuất các giải pháp cải tiến kiến trúc và hiệu năng trong giai đoạn tiếp theo.
 ## 4. Database và các điều kiện bảo đảm tính đúng đắn
 
 ### 4.1. Cấu trúc dữ liệu
